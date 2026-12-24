@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>AI Sound Reactor — Live Assistive Dashboard</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="urgentOverlay" class="urgent-overlay" hidden role="alert" aria-live="assertive">
+    <div class="urgent-card">
+      <div class="urgent-badge">URGENT ALERT</div>
+      <div id="urgentLabel" class="urgent-label">ALARM</div>
+      <div id="urgentMeta" class="urgent-meta">LOOK AROUND NOW!</div>
+      <button id="ackBtn" class="btn btn-light">Acknowledge</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot" id="brandDot"></span>
+      <div>
+        <h1>AI Sound Reactor</h1>
+        <p class="subtitle">Listen &bull; Understand &bull; Translate &bull; Visualize</p>
+      </div>
+    </div>
+    <div class="status-group">
+      <span class="pill" id="serverPill"><span class="dot"></span>Server: Offline</span>
+      <span class="pill" id="espPill"><span class="dot"></span>ESP32: Offline</span>
+      <span class="pill pill-info" id="modelPill">Model: &mdash;</span>
+      <button id="themeBtn" class="btn btn-ghost btn-sm" title="Toggle light/dark theme">Light</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Live Hero Row -->
+    <section class="grid-hero">
+      <div class="card hero-card" id="heroCard">
+        <div class="card-head">
+          <h2>Live Detection</h2>
+          <span class="tag" id="sourceTag">Waiting for audio</span>
+        </div>
+
+        <div class="hero-body">
+          <div class="icon-ring" id="iconRing">
+            <div id="heroIcon" class="hero-icon"></div>
+          </div>
+          <div class="hero-info">
+            <div id="heroLabel" class="hero-label" aria-live="polite">Listening&hellip;</div>
+            <div class="conf-row">
+              <div class="conf-bar"><div id="confFill" class="conf-fill"></div></div>
+              <span id="confText" class="conf-text">0%</span>
+            </div>
+            <div id="heroTime" class="muted small">Ready to receive ESP32 or browser mic audio</div>
+          </div>
+        </div>
+
+        <div class="meters">
+          <div class="meter">
+            <div class="meter-label"><span>Mic Level (RMS)</span><span id="rmsText">0.000</span></div>
+            <div class="meter-track"><div id="rmsFill" class="meter-fill"></div></div>
+          </div>
+          <div class="meter">
+            <div class="meter-label"><span>Peak</span><span id="peakText">0.00</span></div>
+            <div class="meter-track"><div id="peakFill" class="meter-fill peak"></div></div>
+          </div>
+        </div>
+
+        <div class="top3">
+          <div class="top3-title">Top 3 Raw Model Scores</div>
+          <div id="top3List" class="top3-list">
+            <span class="muted small">No audio analyzed yet</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card controls-card">
+        <div class="card-head">
+          <h2>Controls &amp; Alerts</h2>
+          <span id="modeBadge" class="tag tag-nature">NATURE</span>
+        </div>
+
+        <div class="control-block">
+          <label class="control-label">Operating Mode (syncs with ESP32)</label>
+          <div class="segmented">
+            <button id="modeSoundBtn" class="seg-btn active">Nature / Sounds</button>
+            <button id="modeSpeechBtn" class="seg-btn">Speech-to-Text</button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <label class="control-label">Input Source</label>
+          <div class="btn-row">
+            <button id="micBtn" class="btn btn-primary">Use Browser Mic</button>
+            <button id="testAlertBtn" class="btn btn-danger-outline">Test Alert</button>
+          </div>
+          <p id="micHint" class="muted small">Works on localhost or HTTPS when testing without the ESP32.</p>
+        </div>
+
+        <div class="control-block">
+          <div class="slider-head">
+            <label for="sensSlider" class="control-label">Sensitivity Offset</label>
+            <span id="sensText" class="mono small">0.00 (Default)</span>
+          </div>
+          <input id="sensSlider" type="range" min="-0.15" max="0.15" step="0.01" value="0" />
+          <div class="slider-ticks"><span>More Sensitive</span><span>Stricter</span></div>
+        </div>
+
+        <div class="toggle-grid">
+          <label class="toggle">
+            <input type="checkbox" id="vibrateToggle" checked />
+            <span>Vibrate on urgent</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="notifyToggle" />
+            <span>Browser notifications</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="flashToggle" checked />
+            <span>Full-screen alert flash</span>
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="keepAwakeToggle" />
+            <span>Keep screen awake</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Speech Captions -->
+    <section class="card captions-card">
+      <div class="card-head">
+        <h2>Live Speech Captions</h2>
+        <div class="btn-row">
+          <div class="font-sizes" aria-label="Caption font size">
+            <button class="chip" data-size="sm">S</button>
+            <button class="chip active" data-size="md">M</button>
+            <button class="chip" data-size="lg">L</button>
+            <button class="chip" data-size="xl">XL</button>
+          </div>
+          <button id="copySpeechBtn" class="btn btn-ghost btn-sm">Copy</button>
+          <button id="clearSpeechBtn" class="btn btn-ghost btn-sm">Clear</button>
+        </div>
+      </div>
+      <div id="liveCaption" class="live-caption size-md" aria-live="polite">
+        Switch to <strong>Speech-to-Text</strong> mode to see real-time captions here.
+      </div>
+      <div id="transcriptLog" class="transcript-log"></div>
+    </section>
+
+    <!-- History & Stats -->
+    <section class="grid-main">
+      <div class="card">
+        <div class="card-head">
+          <h2>Event History</h2>
+          <div class="btn-row">
+            <button id="exportCsvBtn" class="btn btn-ghost btn-sm">Export CSV</button>
+            <button id="clearHistBtn" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <div class="btn-row">
+            <button class="chip active" data-filter="all">All</button>
+            <button class="chip" data-filter="urgent">Urgent</button>
+            <button class="chip" data-filter="sound">Sounds</button>
+            <button class="chip" data-filter="speech">Speech</button>
+          </div>
+          <input id="historySearch" class="input" type="search" placeholder="Search history..." />
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="empty">No events recorded yet.</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Session Summary</h2>
+          <span id="totalEventsTag" class="tag">0 events</span>
+        </div>
+        <div id="statsChart" class="stats-chart">
+          <div class="empty">Sound counts will appear here as events are detected.</div>
+        </div>
+        <div class="quick-stats">
+          <div class="stat-box">
+            <span class="stat-num" id="statCategories">44</span>
+            <span class="stat-lbl">Categories</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="statMapped">469</span>
+            <span class="stat-lbl">Mapped Classes</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="statUrgent">0</span>
+            <span class="stat-lbl">Urgent Alerts</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 44-Category Explorer -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Sound Categories &amp; Alert Preferences</h2>
+          <p class="muted small" id="catSummary">Loaded directly from <code>Backend/ml/sound_categories.py</code></p>
+        </div>
+        <input id="catSearch" class="input" type="search" placeholder="Search label or AudioSet class (e.g. siren, dog)..." />
+      </div>
+      <div id="catGrid" class="cat-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>AI Sound Reactor for Deaf &bull; Local &amp; LAN Dashboard</span>
+    <span id="footerUrl" class="mono small"></span>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
