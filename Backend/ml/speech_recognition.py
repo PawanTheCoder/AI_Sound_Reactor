@@ -57,9 +57,13 @@ class Transcriber:
 
 
 class Utterance:
+    PRE_ROLL = 0.30      # audio kept from before speech starts (saves first syllables)
+    SOFT_CUT = 0.70      # after this share of MAX_UTTERANCE, cut at any short pause
+    SHORT_PAUSE = 0.15
+
     def __init__(self):
         self.utt_id = 0
-        self.seq = 0
+        self.noise = config.SPEECH_RMS / 3   # running estimate of room noise
         self.reset()
 
     def reset(self):
@@ -70,9 +74,18 @@ class Utterance:
     def add(self, chunk):
         """Returns (audio, is_final, utt_id, seq) when Whisper should run, else None."""
         seconds = len(chunk) / config.RATE
-        loud = chunk.std() > config.SPEECH_RMS
+        level = float(chunk.std())
+        # Adapts to the room; SPEECH_RMS is now the ceiling, so soft voices still count.
+        threshold = min(config.SPEECH_RMS, max(0.008, self.noise * 3.0))
+        loud = level > threshold
+        # Falls quickly, rises slowly, so speech does not inflate the noise floor.
+        rate = 0.2 if level < self.noise else 0.002
+        self.noise += rate * (level - self.noise)
+
         if not self.speech:
-            self.pre = (self.pre + [chunk])[-6:]   # keeps the first syllable
+            self.pre.append(chunk)
+            while sum(map(len, self.pre)) > self.PRE_ROLL * config.RATE:
+                self.pre.pop(0)
             if loud:
                 self.utt_id += 1
                 self.seq = 0
@@ -85,15 +98,32 @@ class Utterance:
         self.silence = 0.0 if loud else self.silence + seconds
         total = sum(map(len, self.speech)) / config.RATE
 
-        if self.silence >= config.END_SILENCE or total >= config.MAX_UTTERANCE:
-            self.seq += 1
-            audio, utt_id, seq = np.concatenate(self.speech), self.utt_id, self.seq
-            self.reset()
-            return audio, True, utt_id, seq
+        paused = self.silence >= config.END_SILENCE or (
+            total >= config.MAX_UTTERANCE * self.SOFT_CUT
+            and self.silence >= self.SHORT_PAUSE)
+        if paused:
+            return self._finish(len(self.speech))
+        if total >= config.MAX_UTTERANCE:
+            return self._finish(self._quietest_split(), keep_rest=True)
 
         if self.unsent >= config.UPDATE_EVERY:
             self.unsent = 0.0
             self.seq += 1
             return np.concatenate(self.speech), False, self.utt_id, self.seq
-
         return None
+
+    def _quietest_split(self):
+        """Chunk index of the quietest point in the last second (avoids cutting words)."""
+        span = min(len(self.speech) - 1, int(config.RATE / max(1, len(self.speech[-1]))))
+        start = len(self.speech) - span
+        return start + int(np.argmin([c.std() for c in self.speech[start:]])) + 1
+
+    def _finish(self, split, keep_rest=False):
+        self.seq += 1
+        result = np.concatenate(self.speech[:split]), True, self.utt_id, self.seq
+        rest = self.speech[split:]
+        self.reset()
+        if keep_rest:          # carry the tail into the next sentence
+            self.utt_id += 1
+            self.speech = rest
+        return result

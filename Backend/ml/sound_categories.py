@@ -38,13 +38,20 @@ class SoundCategory:
 
 
 # Priority order: urgent labels interrupt Speech mode and always win ties.
-URGENT: Tuple[str, ...] = ("ALARM", "GLASS", "BANG", "SCREAM", "HORN")
+URGENT: Tuple[str, ...] = ("ALARM", "SIREN", "GLASS", "BANG", "SCREAM", "HORN")
 
 # Shown ahead of normal labels in Sound mode without interrupting Speech mode.
 HIGH_PRIORITY: Tuple[str, ...] = ("THUNDER",)
 
 # Combined tie-break order.
 PRIORITY: Tuple[str, ...] = URGENT + HIGH_PRIORITY
+
+# A specific label wins over its generic parent when both pass their thresholds.
+CHILDREN: Dict[str, Tuple[str, ...]] = {
+    "MUSIC": ("DRUMS", "GUITAR", "PIANO", "SINGING"),
+    "ANIMAL": ("HORSE", "PIG", "SHEEP", "DUCK", "FROG"),
+    "PLANE": ("HELI",),
+}
 
 # If any of these dominate the model output, suppress weak non-urgent detections.
 SUPPRESSION_CLASSES: Tuple[str, ...] = (
@@ -55,7 +62,7 @@ SUPPRESSION_CLASSES: Tuple[str, ...] = (
     "Mains hum",
 )
 
-# All 44 OLED sound categories (every label <= 7 chars).
+# All 55 OLED sound categories (every label <= 7 chars).
 CATEGORIES: Dict[str, SoundCategory] = {
     # --- Urgent safety alerts (interrupt Speech mode) ---
     "ALARM": SoundCategory(
@@ -68,19 +75,12 @@ CATEGORIES: Dict[str, SoundCategory] = {
         classes=(
             "Fire alarm",
             "Smoke detector, smoke alarm",
-            "Siren",
-            "Civil defense siren",
             "Alarm",
             "Alarm clock",
             "Car alarm",
-            "Emergency vehicle",
-            "Ambulance (siren)",
-            "Fire engine, fire truck (siren)",
-            "Police car (siren)",
         ),
         weights=(
             ("Alarm", 0.90),
-            ("Emergency vehicle", 0.85),
         ),
     ),
     "GLASS": SoundCategory(
@@ -162,6 +162,141 @@ CATEGORIES: Dict[str, SoundCategory] = {
         weights=(
             ("Toot", 0.80),
             ("Foghorn", 0.85),
+        ),
+    ),
+
+    "SIREN": SoundCategory(
+        threshold=0.28,
+        needed=1,
+        agg="max",
+        rgb=(255, 0, 0),
+        urgent=True,
+        classes=(
+            "Siren",
+            "Civil defense siren",
+            "Emergency vehicle",
+            "Ambulance (siren)",
+            "Fire engine, fire truck (siren)",
+            "Police car (siren)",
+        ),
+    ),
+    "HORSE": SoundCategory(
+        threshold=0.3,
+        needed=1,
+        agg="max",
+        rgb=(150, 90, 40),
+        classes=(
+            "Horse",
+            "Clip-clop",
+            "Neigh, whinny",
+        ),
+    ),
+    "PIG": SoundCategory(
+        threshold=0.3,
+        needed=1,
+        agg="max",
+        rgb=(200, 100, 120),
+        classes=(
+            "Pig",
+            "Oink",
+        ),
+    ),
+    "SHEEP": SoundCategory(
+        threshold=0.3,
+        needed=1,
+        agg="max",
+        rgb=(160, 160, 120),
+        classes=(
+            "Goat",
+            "Bleat",
+            "Sheep",
+        ),
+    ),
+    "DUCK": SoundCategory(
+        threshold=0.3,
+        needed=1,
+        agg="max",
+        rgb=(200, 160, 0),
+        classes=(
+            "Duck",
+            "Quack",
+            "Goose",
+            "Honk",
+        ),
+    ),
+    "FROG": SoundCategory(
+        threshold=0.3,
+        needed=1,
+        agg="max",
+        rgb=(0, 160, 40),
+        classes=(
+            "Frog",
+            "Croak",
+        ),
+    ),
+    "HELI": SoundCategory(
+        threshold=0.35,
+        needed=2,
+        agg="sustained",
+        rgb=(80, 120, 180),
+        classes=(
+            "Helicopter",
+        ),
+    ),
+    "DRUMS": SoundCategory(
+        threshold=0.35,
+        needed=2,
+        agg="sustained",
+        rgb=(180, 40, 120),
+        classes=(
+            "Drum kit",
+            "Drum machine",
+            "Drum",
+            "Snare drum",
+            "Rimshot",
+            "Drum roll",
+            "Bass drum",
+            "Cymbal",
+            "Hi-hat",
+            "Tabla",
+        ),
+    ),
+    "GUITAR": SoundCategory(
+        threshold=0.35,
+        needed=2,
+        agg="sustained",
+        rgb=(160, 90, 30),
+        classes=(
+            "Guitar",
+            "Electric guitar",
+            "Acoustic guitar",
+            "Bass guitar",
+            "Strum",
+            "Ukulele",
+        ),
+    ),
+    "PIANO": SoundCategory(
+        threshold=0.35,
+        needed=2,
+        agg="sustained",
+        rgb=(120, 120, 160),
+        classes=(
+            "Piano",
+            "Electric piano",
+        ),
+    ),
+    "SINGING": SoundCategory(
+        threshold=0.35,
+        needed=2,
+        agg="sustained",
+        rgb=(200, 40, 160),
+        classes=(
+            "Singing",
+            "Choir",
+            "Child singing",
+            "Rapping",
+            "Humming",
+            "A capella",
         ),
     ),
 
@@ -780,27 +915,13 @@ CATEGORIES: Dict[str, SoundCategory] = {
             "Animal",
             "Domestic animals, pets",
             "Livestock, farm animals, working animals",
-            "Horse",
-            "Clip-clop",
-            "Neigh, whinny",
-            "Pig",
-            "Oink",
-            "Goat",
-            "Bleat",
-            "Sheep",
             "Turkey",
             "Gobble",
-            "Duck",
-            "Quack",
-            "Goose",
-            "Honk",
             "Wild animals",
             "Roaring cats (lions, tigers)",
             "Roar",
             "Rodents, rats, mice",
             "Mouse",
-            "Frog",
-            "Croak",
             "Snake",
             "Rattle",
             "Whale vocalization",
@@ -899,7 +1020,6 @@ CATEGORIES: Dict[str, SoundCategory] = {
             "Aircraft engine",
             "Jet engine",
             "Propeller, airscrew",
-            "Helicopter",
             "Fixed-wing aircraft, airplane",
         ),
     ),
@@ -913,32 +1033,19 @@ CATEGORIES: Dict[str, SoundCategory] = {
         rgb=(120, 40, 180),
         classes=(
             "Music",
-            "Singing",
-            "Choir",
             "Yodeling",
             "Chant",
             "Mantra",
-            "Child singing",
             "Synthetic singing",
-            "Rapping",
-            "Humming",
             "Musical instrument",
             "Plucked string instrument",
-            "Guitar",
-            "Electric guitar",
-            "Bass guitar",
-            "Acoustic guitar",
             "Steel guitar, slide guitar",
             "Tapping (guitar technique)",
-            "Strum",
             "Banjo",
             "Sitar",
             "Mandolin",
             "Zither",
-            "Ukulele",
             "Keyboard (musical)",
-            "Piano",
-            "Electric piano",
             "Organ",
             "Electronic organ",
             "Hammond organ",
@@ -946,17 +1053,7 @@ CATEGORIES: Dict[str, SoundCategory] = {
             "Sampler",
             "Harpsichord",
             "Percussion",
-            "Drum kit",
-            "Drum machine",
-            "Drum",
-            "Snare drum",
-            "Rimshot",
-            "Drum roll",
-            "Bass drum",
             "Timpani",
-            "Tabla",
-            "Cymbal",
-            "Hi-hat",
             "Wood block",
             "Tambourine",
             "Rattle (instrument)",
@@ -1028,7 +1125,6 @@ CATEGORIES: Dict[str, SoundCategory] = {
             "Music for children",
             "New-age music",
             "Vocal music",
-            "A capella",
             "Music of Africa",
             "Afrobeat",
             "Christian music",

@@ -11,6 +11,7 @@ import onnxruntime as ort
 
 from ml.sound_categories import (
     CATEGORIES,
+    CHILDREN,
     LABELS,
     PRIORITY,
     SUPPRESSION_CLASSES,
@@ -163,4 +164,7 @@ class SoundClassifier:
             return None, 0, top
         priority_hits = [l for l in PRIORITY if l in passed]
         label = priority_hits[0] if priority_hits else max(passed, key=passed.get)
+        specific = [c for c in CHILDREN.get(label, ()) if c in passed]
+        if specific:
+            label = max(specific, key=passed.get)
         return label, min(100, int(passed[label] * 100)), top

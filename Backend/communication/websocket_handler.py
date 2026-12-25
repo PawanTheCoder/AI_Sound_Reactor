@@ -96,6 +96,12 @@ async def handle_audio_client(ws, transcriber, classifier, hub=None, source="esp
                 if not finals.empty():
                     audio, utt_id, seq = finals.get_nowait()
                     is_final = True
+                    # If we fell behind, join waiting sentences into one Whisper call.
+                    # One call costs about the same for 3 s or 12 s of audio.
+                    while (not finals.empty()
+                           and len(audio) + len(finals._queue[0][0]) <= 12 * config.RATE):
+                        more, utt_id, seq = finals.get_nowait()
+                        audio = np.concatenate((audio, more))
                 else:
                     audio, utt_id, seq = partial
                     partial = None
@@ -218,7 +224,9 @@ async def handle_audio_client(ws, transcriber, classifier, hub=None, source="esp
             chunk = pcm_to_float(msg)
             window = np.concatenate((window, chunk))[-classifier.window:]
             fresh += len(chunk)
-            if len(window) == classifier.window and fresh >= config.SOUND_EVERY * config.RATE:
+            # Classify less often in speech mode so Whisper gets the CPU.
+            every = config.SOUND_EVERY if current_mode() == "sound" else max(0.6, config.SOUND_EVERY)
+            if len(window) == classifier.window and fresh >= every * config.RATE:
                 fresh = 0
                 if sounds.full():
                     sounds.get_nowait()
